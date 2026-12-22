@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>W3QK — Web Quick: Instant Network Diagnostics</title>
+  <meta name="description" content="Privacy-first global browser speed test with bottleneck verdict, baseline comparison, zero logs, and 1-page PDF export." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0d10;
+      --surface: #11151b;
+      --border: #222933;
+      --text: #eef1f5;
+      --muted: #8b95a5;
+      --good: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --busy: #38bdf8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(56, 189, 248, 0.08), transparent 60%),
+        radial-gradient(700px 380px at 90% 0%, rgba(34, 197, 94, 0.05), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 36px 24px 64px; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    .display { font-family: 'Space Grotesk', system-ui, sans-serif; }
+
+    .micro {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+    .brand h1 span { color: var(--muted); font-weight: 600; }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+      transition: filter 0.3s ease, opacity 0.3s ease;
+    }
+
+    .brand-logo.is-testing {
+      animation: logoPulse 1.6s ease-in-out infinite;
+    }
+
+    .brand-logo.is-testing .logo-dot {
+      fill: var(--busy);
+    }
+
+    @keyframes logoPulse {
+      0%, 100% {
+        opacity: 1;
+        filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.55));
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.72;
+        filter: drop-shadow(0 0 2px rgba(56, 189, 248, 0.15));
+        transform: scale(0.96);
+      }
+    }
+
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    .dot.good { background: var(--good); box-shadow: 0 0 8px rgba(34,197,94,0.45); }
+    .dot.warn { background: var(--warn); }
+    .dot.bad  { background: var(--bad); }
+    .dot.busy { background: var(--busy); animation: dotPulse 1.1s ease-in-out infinite; }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .progress-track { height: 2px; width: 100%; background: var(--border); overflow: hidden; margin-bottom: 8px; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--busy), var(--good)); transition: width 0.25s ease; }
+
+    .banner {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      display: none;
+    }
+    .banner.show { display: block; }
+
+    .verdict {
+      margin-top: 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--busy);
+      background: var(--surface);
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+    }
+    .verdict.good { border-left-color: var(--good); }
+    .verdict.warn { border-left-color: var(--warn); }
+    .verdict.bad  { border-left-color: var(--bad); }
+    .verdict-title { font-weight: 600; font-size: 14px; }
+    .verdict-sub { font-size: 12.5px; color: var(--muted); }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-dl { padding: 36px 36px 36px 0; display: flex; flex-direction: column; justify-content: center; }
+    .hero-num { font-size: clamp(4.2rem, 11vw, 7.6rem); font-weight: 500; letter-spacing: -0.04em; line-height: 0.95; margin: 14px 0 10px; }
+
+    .side-metrics { border-left: 1px solid var(--border); padding-left: 36px; display: flex; flex-direction: column; justify-content: center; }
+    .m-row { display: flex; justify-content: space-between; align-items: baseline; padding: 15px 0; border-bottom: 1px solid var(--border); gap: 12px; }
+    .m-row:last-child { border-bottom: none; }
+    .m-val { font-size: 26px; font-weight: 500; letter-spacing: -0.03em; }
+    .m-unit { font-size: 12px; color: var(--muted); margin-left: 5px; }
+    .m-extra { display: block; font-size: 11px; color: var(--muted); text-align: right; margin-top: 2px; }
+
+    .readiness-grid { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); }
+    .r-cell { padding: 20px 18px; border-left: 1px solid var(--border); }
+    .r-cell:first-child { border-left: none; padding-left: 0; }
+    .r-val { margin-top: 8px; font-size: 14px; font-weight: 500; display: flex; align-items: center; }
+    .grade-letter { font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 700; line-height: 1; }
+
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 20px 0; border-bottom: 1px solid var(--border); }
+
+    button {
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 9px 16px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover:not(:disabled) { border-color: #3f4a5a; background: #181e27; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--text); color: #0b0d10; border-color: var(--text); font-weight: 600; }
+    button.primary:hover:not(:disabled) { background: #d4d8df; }
+
+    .privacy-pill {
+      margin-left: auto;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--good);
+      border: 1px solid rgba(34,197,94,0.28);
+      background: rgba(34,197,94,0.06);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .sec { padding-top: 34px; }
+    .sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .sec-title { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; }
+    .sec-note { font-size: 12px; color: var(--muted); max-width: 520px; text-align: right; }
+
+    .info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding-top: 6px; }
+    .info-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+    .info-card .val { margin-top: 6px; font-size: 14px; font-weight: 500; }
+
+    .svc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 32px; }
+    .svc-item { display: grid; grid-template-columns: 1fr auto 70px; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    .svc-ms { text-align: right; color: var(--muted); font-size: 12px; }
+
+    .share-box { margin-top: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: none; }
+    .share-box.show { display: block; }
+    .share-url { word-break: break-all; font-size: 12px; margin-top: 4px; color: var(--text); }
+
+    footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .brand-logo.is-testing,
+      .dot.busy { animation: none; }
+    }
+
+    @media (max-width: 780px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .hero-dl { padding: 28px 0; }
+      .side-metrics { border-left: none; border-top: 1px solid var(--border); padding-left: 0; }
+      .readiness-grid { grid-template-columns: repeat(2, 1fr); }
+      .r-cell { border-left: none; border-bottom: 1px solid var(--border); padding-left: 0; }
+      .info-grid { grid-template-columns: 1fr; }
+      .svc-grid { grid-template-columns: 1fr; }
+      .sec-head { flex-direction: column; gap: 4px; }
+      .sec-note { text-align: left; }
+      .privacy-pill { margin-left: 0; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 13mm; }
+      body { background: #fff !important; color: #111 !important; }
+      .wrap { max-width: none; padding: 0; }
+      .actions, .progress-track, .share-box { display: none !important; }
+      .brand-logo { animation: none !important; filter: none !important; opacity: 1 !important; }
+      header, .status-bar, .hero-grid, .readiness-grid, .sec-head, .m-row, .svc-item, footer, .verdict, .banner {
+        border-color: #d4d4d8 !important;
+      }
+      .info-card, .verdict, .banner { background: #f8fafc !important; }
+      .micro, .m-unit, .m-extra, .sec-note, .svc-ms, .brand h1 span, .verdict-sub { color: #52525b !important; }
+      .hero-dl { padding: 10px 20px 10px 0; }
+      .hero-num { font-size: 42pt; margin: 4px 0; }
+      .m-row { padding: 7px 0; }
+      .m-val { font-size: 15pt; }
+      .r-cell { padding: 8px 10px; }
+      .grade-letter { font-size: 19pt; }
+      .sec { padding-top: 14px; }
+      .svc-item { padding: 5px 0; font-size: 10pt; }
+      footer { margin-top: 14px; padding-top: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand">
+          <span class="brand-logo" id="brandLogo" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <rect x="1.5" y="1.5" width="25" height="25" rx="5" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M6.5 9.5L9.2 18.5L12 12.5L14.8 18.5L17.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle class="logo-dot" cx="21.2" cy="14" r="2.2" fill="currentColor"/>
+            </svg>
+          </span>
+          <h1 class="display">W3QK<span>.com</span></h1>
+        </div>
+        <p class="micro" style="margin-top:8px;">Web Quick — Honest Global Diagnostics</p>
+      </div>
+      <div class="micro" id="tzBadge">—</div>
+    </header>
+
+    <div class="status-bar">
+      <div class="micro" id="statusText"><span class="dot busy"></span>Preparing checks</div>
+      <div class="micro" id="stampText">Run in progress</div>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progressBar"></div></div>
+
+    <aside class="banner" id="sharedBanner">
+      <div class="micro">Shared result — measured on another connection</div>
+      <div class="mono" id="sharedText" style="margin-top:6px;font-size:13px;"></div>
+    </aside>
+
+    <section class="verdict" id="verdictBox">
+      <div>
+        <div class="verdict-title" id="verdictTitle">Analyzing connection profile...</div>
+        <div class="verdict-sub" id="verdictSub">Bottleneck detection compares throughput, idle latency, jitter, and loaded delay.</div>
+      </div>
+      <div class="micro mono" id="deltaBaseline">Baseline: —</div>
+    </section>
+
+    <main>
+      <section class="hero-grid">
+        <div class="hero-dl">
+          <div class="micro"><span class="dot busy" id="dlDot"></span>Download</div>
+          <div class="hero-num mono" id="dlVal">—</div>
+          <div class="micro" id="dlUnit">Mbps · megabits per second</div>
+        </div>
+        <div class="side-metrics">
+          <div class="m-row">
+            <span class="micro"><span class="dot" id="ulDot"></span>Upload</span>
+            <div>
+              <span class="m-val mono" id="ulVal">—</span><span class="m-unit">Mbps</span>
+            </div>
+          </div>
+          <div class="m-row">
+            <span class="micro"><span class="dot" id="pingDot"></span>Idle ping</span>
+            <div>
+              <span class="m-val mono" id="pingVal">—</span><span class="m-unit">ms</span>
+            </div>
+          </div>
+          <div class="m-row">
+            <span class="micro"><span class="dot" id="loadedDot"></span>Loaded ping</span>
+            <div>
+              <span class="m-val mono" id="loadedVal">—</span><span class="m-unit">ms</span>
+              <span class="m-extra mono" id="bloatVal"></span>
+            </div>
+          </div>
+          <div class="m-row">
+            <span class="micro"><span class="dot" id="jitterDot"></span>Jitter</span>
+            <div>
+              <span class="m-val mono" id="jitterVal">—</span><span class="m-unit">ms</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="readiness-grid" aria-label="Readiness">
+        <div class="r-cell">
+          <div class="micro">Grade</div>
+          <div class="r-val" id="gradeVal">Testing...</div>
+        </div>
+        <div class="r-cell">
+          <div class="micro">4K Streaming</div>
+          <div class="r-val" id="rStream"><span class="dot busy"></span>Testing...</div>
+        </div>
+        <div class="r-cell">
+          <div class="micro">Video Calls</div>
+          <div class="r-val" id="rCalls"><span class="dot busy"></span>Testing...</div>
+        </div>
+        <div class="r-cell">
+          <div class="micro">Online Gaming</div>
+          <div class="r-val" id="rGame"><span class="dot busy"></span>Testing...</div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button class="primary" id="btnRetest">Re-test</button>
+        <button id="btnBaseline" disabled>Save as baseline</button>
+        <button id="btnShare" disabled>Copy share link</button>
+        <button id="btnPrint">Print / Save PDF</button>
+        <span class="privacy-pill">Zero Ads · Zero IP/ASN · Zero Logs</span>
+      </div>
+
+      <div class="share-box" id="shareBox">
+        <div class="micro" id="shareLabel">Share link · speeds and grade only</div>
+        <div class="share-url mono" id="shareUrl"></div>
+      </div>
+
+      <section class="sec">
+        <div class="sec-head">
+          <h2 class="sec-title">01 · Transport &amp; Privacy</h2>
+          <p class="sec-note">Client-side only. No IP, region, ISP, ASN, cookies, or third-party analytics are requested.</p>
+        </div>
+        <div class="info-grid">
+          <div class="info-card">
+            <div class="micro">HTTPS / TLS</div>
+            <div class="val" id="ctxTls">—</div>
+          </div>
+          <div class="info-card">
+            <div class="micro">Browser connection</div>
+            <div class="val mono" id="ctxType">—</div>
+          </div>
+          <div class="info-card">
+            <div class="micro">Test endpoint</div>
+            <div class="val mono">speed.cloudflare.com</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <div class="sec-head">
+          <h2 class="sec-title">02 · Service Reachability</h2>
+          <p class="sec-note">Single 4s browser probe per target. Opaque means a response arrived without readable body.</p>
+        </div>
+        <div class="svc-grid" id="svcList"></div>
+      </section>
+    </main>
+
+    <footer>
+      <p class="micro">100% Client-Side • No Pop-Ups • Honest Browser Checks</p>
+      <p class="micro">HTTP RTT — not ICMP or packet-loss audit</p>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      const fmtMbps = (n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
+      const fmtMs = (n) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
+
+      const viewerTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const viewerLocale = navigator.language || "en-US";
+      const viewerStamp = (date = new Date()) => {
+        const txt = new Intl.DateTimeFormat(viewerLocale, {
+          timeZone: viewerTz,
+          dateStyle: "medium",
+          timeStyle: "medium",
+        }).format(date);
+        return `${txt} · ${viewerTz}`;
+      };
+
+      const SERVICES = [
+        { name: "Cloudflare", url: "https://speed.cloudflare.com/__down?bytes=1", mode: "cors" },
+        { name: "Google", url: "https://www.google.com/favicon.ico", mode: "no-cors" },
+        { name: "GitHub", url: "https://github.com/favicon.ico", mode: "no-cors" },
+        { name: "Discord", url: "https://discord.com/favicon.ico", mode: "no-cors" },
+        { name: "OpenAI", url: "https://openai.com/favicon.ico", mode: "no-cors" },
+        { name: "Wikipedia", url: "https://www.wikipedia.org/favicon.ico", mode: "no-cors" },
+      ];
+
+      let runId = 0;
+      let lastResult = null;
+      let baseline = null;
+
+      function renderSharedBanner() {
+        const params = new URLSearchParams(location.search);
+        const parts = [];
+        for (const [k, label, unit] of [
+          ["dl", "DL", "Mbps"],
+          ["ul", "UL", "Mbps"],
+          ["ping", "Ping", "ms"],
+          ["jitter", "Jitter", "ms"],
+          ["grade", "Grade", ""],
+        ]) {
+          const val = params.get(k);
+          if (!val) continue;
+          const valid = k === "grade" ? /^[A-F]$/i.test(val) : /^\d{1,4}(\.\d)?$/.test(val);
+          if (valid) parts.push(`${label} ${val.toUpperCase()} ${unit}`.trim());
+        }
+        if (parts.length) {
+          $("sharedText").textContent = parts.join(" · ");
+          $("sharedBanner").classList.add("show");
+        }
+      }
+
+      function setDot(el, tone) { el.className = "dot" + (tone ? " " + tone : ""); }
+      function setProgress(pct) { $("progressBar").style.width = `${Math.max(0, Math.min(100, pct))}%`; }
+
+      function renderBrowserContext() {
+        $("tzBadge").textContent = viewerTz;
+        const secure = window.isSecureContext;
+        const proto = location.protocol.replace(":", "").toUpperCase();
+        $("ctxTls").innerHTML = `<span class="dot ${secure ? "good" : "bad"}"></span>${secure ? "Secure" : "Insecure"} · ${proto}`;
+        const conn = navigator.connection;
+        $("ctxType").textContent = conn?.effectiveType ? conn.effectiveType.toUpperCase() : "Unavailable";
+      }
+
+      async function fetchTimeout(url, opts = {}, ms = 4000) {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        try { return await fetch(url, { ...opts, signal: ctrl.signal, cache: "no-store" }); }
+        finally { clearTimeout(t); }
+      }
+
+      async function probeServices(id) {
+        const container = $("svcList");
+        container.innerHTML = SERVICES.map(
+          (s, i) => `<div class="svc-item" id="svc-${i}"><span>${s.name}</span><span><span class="dot busy"></span>Testing...</span><span class="svc-ms mono"></span></div>`
+        ).join("");
+
+        await Promise.all(
+          SERVICES.map(async (s, i) => {
+            const t0 = performance.now();
+            try {
+              const res = await fetchTimeout(`${s.url}?t=${Date.now()}`, { mode: s.mode }, 4000);
+              if (id !== runId) return;
+              const ms = performance.now() - t0;
+              const opaque = res.type === "opaque";
+              const row = $(`svc-${i}`);
+              row.children[1].innerHTML = `<span class="dot ${opaque ? "warn" : "good"}"></span>${opaque ? "Opaque ok" : "Reachable"}`;
+              row.children[2].textContent = `${fmtMs(ms)} ms`;
+            } catch (e) {
+              if (id !== runId) return;
+              const row = $(`svc-${i}`);
+              row.children[1].innerHTML = `<span class="dot bad"></span>${e?.name === "AbortError" ? "Timeout" : "Unreachable"}`;
+              row.children[2].textContent = "—";
+            }
+          })
+        );
+      }
+
+      async function measurePing(count = 5) {
+        const samples = [];
+        for (let i = 0; i < count; i++) {
+          const t0 = performance.now();
+          try {
+            const res = await fetchTimeout(`https://speed.cloudflare.com/__down?bytes=0&t=${Date.now()}-${i}`, { mode: "cors" }, 3000);
+            if (res.ok) samples.push(performance.now() - t0);
+          } catch {}
+        }
+        return samples;
+      }
+
+      async function measureDownload(id) {
+        const sizes = [1_000_000, 4_000_000, 8_000_000];
+        let total = 0;
+        const t0 = performance.now();
+        for (const bytes of sizes) {
+          if (performance.now() - t0 > 7000) break;
+          const res = await fetchTimeout(`https://speed.cloudflare.com/__down?bytes=${bytes}&t=${Date.now()}`, { mode: "cors" }, 7000);
+          if (!res.ok || !res.body) break;
+          const reader = res.body.getReader();
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done || id !== runId) break;
+            total += value.byteLength;
+            const sec = Math.max((performance.now() - t0) / 1000, 0.05);
+            $("dlVal").textContent = fmtMbps((total * 8) / sec / 1e6);
+          }
+        }
+        if (!total) return null;
+        return (total * 8) / Math.max((performance.now() - t0) / 1000, 0.05) / 1e6;
+      }
+
+      async function measureUpload(id) {
+        const sizes = [500_000, 1_500_000];
+        let total = 0;
+        const t0 = performance.now();
+        for (const bytes of sizes) {
+          if (performance.now() - t0 > 6000 || id !== runId) break;
+          const res = await fetchTimeout(
+            `https://speed.cloudflare.com/__up?t=${Date.now()}`,
+            { method: "POST", body: new Uint8Array(bytes), mode: "cors" },
+            6500
+          );
+          if (!res.ok) break;
+          total += bytes;
+          $("ulVal").textContent = fmtMbps((total * 8) / Math.max((performance.now() - t0) / 1000, 0.05) / 1e6);
+        }
+        if (!total) return null;
+        return (total * 8) / Math.max((performance.now() - t0) / 1000, 0.05) / 1e6;
+      }
+
+      function readinessBadge(el, state) {
+        const map = { Ready: "good", Marginal: "warn", "Not ready": "bad", "Not measured": "" };
+        el.innerHTML = `<span class="dot ${map[state] || ""}"></span>${state}`;
+      }
+
+      function computeGrade({ dl, ul, ping, jitter }) {
+        if (dl == null || ping == null) return null;
+        let s = 0;
+        s += dl >= 100 ? 40 : dl >= 50 ? 32 : dl >= 20 ? 22 : 10;
+        s += ul == null ? 8 : ul >= 50 ? 20 : ul >= 20 ? 15 : ul >= 5 ? 10 : 5;
+        s += ping <= 25 ? 25 : ping <= 50 ? 18 : ping <= 90 ? 10 : 4;
+        s += jitter == null ? 6 : jitter <= 10 ? 15 : jitter <= 25 ? 10 : 4;
+        return s >= 88 ? "A" : s >= 72 ? "B" : s >= 55 ? "C" : s >= 40 ? "D" : "F";
+      }
+
+      function renderVerdict(r) {
+        const box = $("verdictBox");
+        box.className = "verdict";
+        const bloat = r.ping != null && r.loaded != null ? Math.max(0, r.loaded - r.ping) : null;
+
+        if (r.dl == null && r.ping == null) {
+          box.classList.add("bad");
+          $("verdictTitle").textContent = "Unable to complete throughput checks";
+          $("verdictSub").textContent = "A firewall, VPN, or browser extension may be blocking Cloudflare test endpoints.";
+        } else if (bloat != null && bloat > 60) {
+          box.classList.add("warn");
+          $("verdictTitle").textContent = "Bufferbloat detected under load";
+          $("verdictSub").textContent = `Throughput is usable, but latency jumps +${fmtMs(bloat)} ms during downloads — check router QoS or Smart Queue.`;
+        } else if (r.ul != null && r.ul < 5 && (r.dl ?? 0) >= 30) {
+          box.classList.add("warn");
+          $("verdictTitle").textContent = "Asymmetric bottleneck: weak upload";
+          $("verdictSub").textContent = "Downloads are healthy, but low upload can cause freezing video calls or slow cloud backups.";
+        } else if ((r.dl ?? 0) >= 50 && (r.ping ?? 999) <= 45) {
+          box.classList.add("good");
+          $("verdictTitle").textContent = "Responsive, balanced connection";
+          $("verdictSub").textContent = "Low idle delay and solid throughput for 4K streaming, calls, and interactive work.";
+        } else {
+          $("verdictTitle").textContent = "Functional baseline — room to optimize";
+          $("verdictSub").textContent = "Compare against a wired Ethernet run or save this run as a baseline before changing router settings.";
+        }
+
+        if (baseline && baseline.dl != null && r.dl != null) {
+          const diff = r.dl - baseline.dl;
+          const sign = diff >= 0 ? "+" : "";
+          $("deltaBaseline").textContent = `vs Baseline: ${sign}${fmtMbps(diff)} Mbps DL`;
+        } else {
+          $("deltaBaseline").textContent = baseline ? "Baseline saved" : "Baseline: —";
+        }
+      }
+
+      async function runTest() {
+        const id = ++runId;
+        lastResult = null;
+        $("brandLogo").classList.add("is-testing");
+        $("shareBox").classList.remove("show");
+        $("btnShare").disabled = true;
+        $("btnBaseline").disabled = true;
+        renderBrowserContext();
+
+        $("statusText").innerHTML = `<span class="dot busy"></span>Measuring idle latency`;
+        $("stampText").textContent = "Run in progress";
+        setProgress(12);
+
+        ["dlDot", "ulDot", "pingDot", "loadedDot", "jitterDot"].forEach((d) => setDot($(d), "busy"));
+        ["dlVal", "ulVal", "pingVal", "loadedVal", "jitterVal"].forEach((v) => ($(v).textContent = "—"));
+        $("bloatVal").textContent = "";
+        $("gradeVal").textContent = "Testing...";
+
+        try {
+          probeServices(id);
+
+          const pingSamples = await measurePing(5);
+          if (id !== runId) return;
+          const ping = pingSamples.length ? pingSamples.reduce((a, b) => a + b, 0) / pingSamples.length : null;
+          const jitter = pingSamples.length > 1
+            ? pingSamples.slice(1).reduce((a, v, i) => a + Math.abs(v - pingSamples[i]), 0) / (pingSamples.length - 1)
+            : null;
+
+          $("pingVal").textContent = ping != null ? fmtMs(ping) : "N/A";
+          setDot($("pingDot"), ping != null ? (ping <= 40 ? "good" : ping <= 90 ? "warn" : "bad") : "bad");
+          $("jitterVal").textContent = jitter != null ? fmtMs(jitter) : "N/A";
+          setDot($("jitterDot"), jitter != null ? (jitter <= 15 ? "good" : jitter <= 30 ? "warn" : "bad") : "bad");
+          setProgress(35);
+
+          $("statusText").innerHTML = `<span class="dot busy"></span>Measuring download`;
+          let dl = null;
+          try { dl = await measureDownload(id); } catch {}
+          if (id !== runId) return;
+          $("dlVal").textContent = dl != null ? fmtMbps(dl) : "N/A";
+          setDot($("dlDot"), dl != null ? (dl >= 50 ? "good" : dl >= 15 ? "warn" : "bad") : "bad");
+          setProgress(68);
+
+          const loadedSamples = await measurePing(2);
+          if (id !== runId) return;
+          const loaded = loadedSamples.length ? loadedSamples.reduce((a, b) => a + b, 0) / loadedSamples.length : null;
+          $("loadedVal").textContent = loaded != null ? fmtMs(loaded) : "N/A";
+          setDot($("loadedDot"), loaded != null ? (loaded <= 60 ? "good" : loaded <= 120 ? "warn" : "bad") : "bad");
+          if (ping != null && loaded != null) $("bloatVal").textContent = `Bufferbloat Δ +${fmtMs(Math.max(0, loaded - ping))} ms`;
+          setProgress(82);
+
+          $("statusText").innerHTML = `<span class="dot busy"></span>Measuring upload`;
+          let ul = null;
+          try { ul = await measureUpload(id); } catch {}
+          if (id !== runId) return;
+          $("ulVal").textContent = ul != null ? fmtMbps(ul) : "N/A";
+          setDot($("ulDot"), ul != null ? (ul >= 20 ? "good" : ul >= 5 ? "warn" : "bad") : "bad");
+          setProgress(100);
+
+          const grade = computeGrade({ dl, ul, ping, jitter });
+          $("gradeVal").innerHTML = grade ? `<span class="grade-letter">${grade}</span>` : "Not measured";
+          readinessBadge($("rStream"), dl == null ? "Not measured" : dl >= 25 ? "Ready" : dl >= 12 ? "Marginal" : "Not ready");
+          readinessBadge($("rCalls"), dl == null || ul == null ? "Not measured" : dl >= 10 && ul >= 3 && (ping ?? 999) <= 100 ? "Ready" : "Marginal");
+          readinessBadge($("rGame"), ping == null ? "Not measured" : ping <= 45 && (jitter ?? 999) <= 15 ? "Ready" : ping <= 85 ? "Marginal" : "Not ready");
+
+          lastResult = { dl, ul, loaded, ping, jitter, grade };
+          renderVerdict(lastResult);
+
+          $("statusText").innerHTML = `<span class="dot good"></span>Run complete`;
+          $("stampText").textContent = viewerStamp();
+          $("btnShare").disabled = false;
+          $("btnBaseline").disabled = false;
+        } finally {
+          if (id === runId) {
+            $("brandLogo").classList.remove("is-testing");
+          }
+        }
+      }
+
+      $("btnRetest").addEventListener("click", runTest);
+      $("btnPrint").addEventListener("click", () => window.print());
+      $("btnBaseline").addEventListener("click", () => {
+        if (!lastResult) return;
+        baseline = { ...lastResult };
+        renderVerdict(lastResult);
+      });
+      $("btnShare").addEventListener("click", () => {
+        if (!lastResult) return;
+        const p = new URLSearchParams();
+        if (lastResult.dl != null) p.set("dl", lastResult.dl.toFixed(1));
+        if (lastResult.ul != null) p.set("ul", lastResult.ul.toFixed(1));
+        if (lastResult.ping != null) p.set("ping", lastResult.ping.toFixed(1));
+        if (lastResult.jitter != null) p.set("jitter", lastResult.jitter.toFixed(1));
+        if (lastResult.grade) p.set("grade", lastResult.grade);
+        const url = `${location.origin}${location.pathname}?${p.toString()}`;
+        $("shareUrl").textContent = url;
+        $("shareBox").classList.add("show");
+        navigator.clipboard?.writeText(url).then(
+          () => ($("shareLabel").textContent = "Link copied · speeds and grade only"),
+          () => ($("shareLabel").textContent = "Share link · speeds and grade only")
+        );
+      });
+
+      renderSharedBanner();
+      runTest();
+    })();
+  </script>
+</body>
+</html>
